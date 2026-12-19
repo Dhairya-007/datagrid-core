@@ -1,6 +1,6 @@
 {
   "name": "datagrid-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Headless data grid engine: multi-column sorting, filtering, search, grouping with aggregates, tree rows, virtualization, selection, cell editing and CSV export.",
   "keywords": [
     "datagrid",

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.0
+
+### Added
+
+`FilterOperator.isNotIn`, the complement of `isIn`.
+
+The engine already had `notEquals` and `notContains`, the negated forms of
+`equals` and `contains`, but `isIn` had no negation and `FilterGroup` has no
+NOT. "Status is not one of archived, deleted" could not be written at all. It
+can now.
+
+It behaves the way the other negated operators do, which is worth stating
+because it is not SQL's `NOT IN`. `notEquals` and `notContains` negate without
+guarding null, so a null value passes them; `isNotIn` does the same. A row
+whose cell is null is not one of `['a', 'b']`, and it is kept. SQL would
+discard it.
+
+Compiled filters take the same path as `isIn`: one hash set, built once, read
+once per row, with the membership test inverted. A list of a thousand values
+costs the same either way.
+
+`operatorNeedsValueSet` reports it, `operatorsFor` offers it on text and
+number columns next to `isIn`, `operatorLabel` returns "is not one of", and
+`FilterCondition.fromJSON` widens a lone value into a set for it, as it
+already did for `isIn`.
+
 ## 0.1.0
 
 First release.

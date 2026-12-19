@@ -200,6 +200,75 @@ describe('set and null operators', () => {
     expect(matches(condition, row({ name: 'Monitor' }))).toBe(false);
   });
 
+  it('excludes every member with isNotIn', () => {
+    const condition = new FilterCondition({
+      field: 'name',
+      operator: FilterOperator.isNotIn,
+      value: ['Mouse', 'Keyboard'],
+    });
+    expect(matches(condition)).toBe(false);
+    expect(matches(condition, row({ name: 'Monitor' }))).toBe(true);
+  });
+
+  it('keeps a null under isNotIn, as notEquals and notContains do', () => {
+    const condition = new FilterCondition({
+      field: 'name',
+      operator: FilterOperator.isNotIn,
+      value: ['Mouse'],
+    });
+    expect(matches(condition, row({ name: null }))).toBe(true);
+  });
+
+  it('counts an empty isNotIn list as unfilled', () => {
+    expect(
+      new FilterCondition({
+        field: 'name',
+        operator: FilterOperator.isNotIn,
+        value: [],
+      }).isEmpty,
+    ).toBe(true);
+  });
+
+  it('treats an isNotIn that is not a list as malformed, not as hiding every row', () => {
+    const condition = new FilterCondition({
+      field: 'name',
+      operator: FilterOperator.isNotIn,
+      value: 'Mouse',
+    });
+    expect(condition.isEmpty).toBe(true);
+    expect(matches(condition)).toBe(true);
+  });
+
+  it('round-trips isNotIn through JSON, widening a lone value to a set', () => {
+    const restored = FilterCondition.fromJSON({
+      op: FilterOperator.isNotIn,
+      field: 'name',
+      value: 'Keyboard',
+    });
+    expect(restored.operator).toBe(FilterOperator.isNotIn);
+    expect(restored.value).toEqual(['Keyboard']);
+    expect(matches(restored)).toBe(false);
+    expect(matches(restored, row({ name: 'Monitor' }))).toBe(true);
+  });
+
+  it('isNotIn is the exact complement of isIn over the same list', () => {
+    const list = ['Mouse', 'Monitor'];
+    const inside = new FilterCondition({
+      field: 'name',
+      operator: FilterOperator.isIn,
+      value: list,
+    });
+    const outside = new FilterCondition({
+      field: 'name',
+      operator: FilterOperator.isNotIn,
+      value: list,
+    });
+    for (const name of ['Mouse', 'Monitor', 'Keyboard', 'Webcam']) {
+      const r = row({ name });
+      expect(matches(outside, r)).toBe(!matches(inside, r));
+    }
+  });
+
   it('applies isNull, isNotNull, isEmpty and isNotEmpty', () => {
     expect(
       matches(
