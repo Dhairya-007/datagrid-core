@@ -31,6 +31,7 @@ export const FilterOperator = {
   lessOrEqual: 'lessOrEqual',
   between: 'between',
   isIn: 'isIn',
+  isNotIn: 'isNotIn',
   isNull: 'isNull',
   isNotNull: 'isNotNull',
   isEmpty: 'isEmpty',
@@ -73,7 +74,9 @@ export function operatorNeedsSecondValue(operator: FilterOperator): boolean {
 
 /** Whether the operator takes a set of values rather than one. */
 export function operatorNeedsValueSet(operator: FilterOperator): boolean {
-  return operator === FilterOperator.isIn;
+  return (
+    operator === FilterOperator.isIn || operator === FilterOperator.isNotIn
+  );
 }
 
 /**
@@ -109,6 +112,8 @@ export function operatorLabel(operator: FilterOperator): string {
       return 'is between';
     case FilterOperator.isIn:
       return 'is one of';
+    case FilterOperator.isNotIn:
+      return 'is not one of';
     case FilterOperator.isNull:
       return 'is blank';
     case FilterOperator.isNotNull:
@@ -142,6 +147,7 @@ export function operatorsFor(type: ColumnType): FilterOperator[] {
         FilterOperator.startsWith,
         FilterOperator.endsWith,
         FilterOperator.isIn,
+        FilterOperator.isNotIn,
         FilterOperator.isEmpty,
         FilterOperator.isNotEmpty,
       ];
@@ -155,6 +161,7 @@ export function operatorsFor(type: ColumnType): FilterOperator[] {
         FilterOperator.lessOrEqual,
         FilterOperator.between,
         FilterOperator.isIn,
+        FilterOperator.isNotIn,
         FilterOperator.isNull,
         FilterOperator.isNotNull,
       ];
@@ -315,7 +322,8 @@ export class FilterCondition extends Filter {
         return false;
       case FilterOperator.between:
         return isNullish(this.value) || isNullish(this.secondValue);
-      case FilterOperator.isIn: {
+      case FilterOperator.isIn:
+      case FilterOperator.isNotIn: {
         // A value that is not a list at all is a malformed condition, not a
         // condition that hides every row: restoring a corrupt saved view used
         // to throw from here.
@@ -381,6 +389,11 @@ export class FilterCondition extends Filter {
         const values = this.value;
         if (!isValueList(values)) return true;
         return listOf(values).some((v) => this.compare(actual, v) === 0);
+      }
+      case FilterOperator.isNotIn: {
+        const values = this.value;
+        if (!isValueList(values)) return true;
+        return !listOf(values).some((v) => this.compare(actual, v) === 0);
       }
       case FilterOperator.isNull:
         return isNullish(actual);
@@ -472,7 +485,7 @@ export class FilterCondition extends Filter {
     }
     let value = decodeFilterOperand(json['value']);
     if (
-      operator === FilterOperator.isIn &&
+      operatorNeedsValueSet(operator) &&
       !isNullish(value) &&
       !Array.isArray(value)
     ) {
@@ -850,7 +863,8 @@ export function compileCondition(
         (a) => !isNullish(a) && compare(a, low) >= 0 && compare(a, high) <= 0,
       );
     }
-    case FilterOperator.isIn: {
+    case FilterOperator.isIn:
+    case FilterOperator.isNotIn: {
       const raw = condition.value;
       if (!isValueList(raw)) return ALWAYS_TRUE;
       // The whole point of compiling: one hash lookup per row instead of a
@@ -859,8 +873,10 @@ export function compileCondition(
       for (const value of listOf(raw)) {
         keys.add(setKey(normalise(coerce(value)), folded));
       }
-      return new CompiledPredicate(field, (a) =>
-        keys.has(setKey(normalise(a), folded)),
+      const wanted = condition.operator === FilterOperator.isIn;
+      return new CompiledPredicate(
+        field,
+        (a) => keys.has(setKey(normalise(a), folded)) === wanted,
       );
     }
     case FilterOperator.isNull:
