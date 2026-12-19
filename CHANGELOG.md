@@ -26,7 +26,6 @@ number columns next to `isIn`, `operatorLabel` returns "is not one of", and
 `FilterCondition.fromJSON` widens a lone value into a set for it, as it
 already did for `isIn`.
 
-
 ## 0.1.0
 
 First release.
